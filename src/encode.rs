@@ -110,8 +110,9 @@ pub(crate) fn warm_up(
 }
 
 /// Formats a converted feed tries, in order: YUYV is half the bytes of
-/// RGBA, and the i.MX 8M Plus G2D writes it.
-const CONVERT_FORMATS: [PixelFormat; 2] = [PixelFormat::Yuyv, PixelFormat::Rgba];
+/// RGBA, and the i.MX 8M Plus G2D writes it. NV12 is for encoders that
+/// take nothing else.
+const CONVERT_FORMATS: [PixelFormat; 3] = [PixelFormat::Yuyv, PixelFormat::Rgba, PixelFormat::Nv12];
 
 /// The largest picture the encoders take for a tile.
 pub(crate) const MAX_TILE: (u32, u32) = (1920, 1080);
@@ -572,6 +573,13 @@ pub(crate) mod tests {
         Ok(Box::new(FakeEncoder { held: None }))
     }
 
+    fn open_nv12_only(config: EncoderConfig) -> Result<Box<dyn Encode>, CodecError> {
+        if config.input_format != PixelFormat::Nv12 {
+            return Err(CodecError::UnsupportedFormat(config.input_format));
+        }
+        Ok(Box::new(FakeEncoder { held: None }))
+    }
+
     fn open_none(_: EncoderConfig) -> Result<Box<dyn Encode>, CodecError> {
         Err(CodecError::NoDevice("none here".into()))
     }
@@ -630,6 +638,27 @@ pub(crate) mod tests {
             panic!("expected a converted feed")
         };
         assert_eq!(c.dst.format(), Some(PixelFormat::Rgba));
+    }
+
+    #[test]
+    fn a_yuyv_camera_feeds_an_nv12_only_encoder() {
+        let mut cam = mock("64x48");
+        assert_eq!(cam.config().format, PixelFormat::Yuyv);
+        let mut s = Stage::new(plan((64, 48), None, None), cam.config(), open_nv12_only).unwrap();
+        let Feed::Convert(c) = &s.feed else {
+            panic!("expected a converted feed")
+        };
+        assert_eq!(c.dst.format(), Some(PixelFormat::Nv12));
+        let mut out = Vec::new();
+        for i in 0..3 {
+            let frame = cam.next_frame(Some(Duration::from_secs(1))).unwrap();
+            out.extend(
+                s.encode(Arc::new(frame), Time { sec: i, nanosec: 0 })
+                    .unwrap(),
+            );
+        }
+        out.extend(s.flush().unwrap());
+        assert_eq!(out.len(), 3);
     }
 
     #[test]
