@@ -100,6 +100,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The JPEG stage always compresses the newest frame: a frame that arrives while one is waiting replaces it, and the replaced frame counts as a drop.
 - The capture pool no longer creates a GL context. In the default H.264-direct configuration GL is never initialised, which lowers memory use.
 - The SDK takes every V4L2 code from `edgefirst-v4l2` (EDGEAI-2202).
+- The SDK and the application use HAL 0.42 (`edgefirst-tensor`, `edgefirst-image`, `edgefirst-codec`). Its `edgefirst-image` converts YUYV to NV12 for H.264 encoders that take only NV12, and no longer samples NV12 through the Vivante driver's external sampler, which could lock up the i.MX 8M Plus GPU until a reboot (EDGEAI-1531).
+- The application takes `kanal` 0.1.1 from crates.io instead of a git revision, so the package can be published (EDGEAI-1531).
 - The repository is a Cargo workspace; the application package is renamed `edgefirst-camera-app` (EDGEAI-1518).
 - Documented that `MIRROR` exists to publish the image in its natural orientation, and that downstream consumers such as fusion assume a natural image whose TF and calibration do not encode the mount rotation (EDGEAI-2021).
 
