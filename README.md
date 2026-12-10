@@ -395,7 +395,7 @@ A consumer:
 **Image Conversion (EdgeFirst HAL `edgefirst-image`):**
 
 - The HAL's `ImageProcessor` picks OpenGL, then G2D, then CPU, whichever the platform offers
-- Format conversion: to RGBA for JPEG, and to YUYV (or RGBA) for H.264 only when the encoder does not take the capture format at the stream size
+- Format conversion: to RGBA for JPEG, and to YUYV (or RGBA, or NV12 for an encoder that takes only NV12) for H.264 only when the encoder does not take the capture format at the stream size
 - Scaling from the capture size to `--stream-size`
 - Mirroring, when the camera cannot mirror itself
 

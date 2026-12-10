@@ -91,10 +91,10 @@ cd src && cargo build  # Where are we now?
   - `tokio 1.53.1` - Async runtime with multi-threaded executor
   - `edgefirst-camera` (workspace crate `crates/camera`) - Camera SDK: V4L2, libcamera, `file:` and `mock` backends, capture buffers, frame-to-`CameraFrame` mapping
   - `edgefirst-libcamera-sys` (workspace crate `crates/libcamera-sys`) - run-time loader for the C shim over libcamera
-  - `edgefirst-image 0.39` - HAL image conversion (`ImageProcessor` picks OpenGL, then G2D, then CPU)
-  - `edgefirst-codec 0.39` - HAL H.264 `VideoEncoder` over V4L2 memory-to-memory (vsi_v4l2 on i.MX 8M Plus); the SDK uses its decoder for `file:` sources
-  - `edgefirst-tensor 0.39` - HAL tensors that frames are delivered as
-  - `edgefirst-schemas 4.0.0` - ROS2 message schemas with zero-copy CDR builders
+  - `edgefirst-image 0.42` - HAL image conversion (`ImageProcessor` picks OpenGL, then G2D, then CPU)
+  - `edgefirst-codec 0.42` - HAL H.264 `VideoEncoder` over V4L2 memory-to-memory (vsi_v4l2 on i.MX 8M Plus); the SDK uses its decoder for `file:` sources
+  - `edgefirst-tensor 0.42` - HAL tensors that frames are delivered as
+  - `edgefirst-schemas 4.1.0` - ROS2 message schemas with zero-copy CDR builders
   - `tracing-tracy` - Performance profiling (Tracy profiler integration)
   - `turbojpeg` - JPEG encoding with SIMD (require-simd feature)
   - `kanal` - Fast bounded SPSC/MPMC channels for inter-thread communication

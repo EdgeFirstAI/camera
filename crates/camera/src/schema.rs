@@ -211,7 +211,7 @@ impl FrameTensor {
                     dtype.size() as i64,
                     Some(format.layout()),
                     *row_stride,
-                );
+                )?;
                 (shape, strides, format.as_str().to_owned())
             }
             Geometry::Raw(shape) => {
@@ -221,7 +221,7 @@ impl FrameTensor {
                     dtype.size() as i64,
                     None,
                     None,
-                );
+                )?;
                 (shape, strides, String::new())
             }
         };

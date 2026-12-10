@@ -126,7 +126,7 @@ At startup, the frames the camera captured while the encoders opened are discard
 
 ### H.264
 
-A stage encodes the captured tensor directly when the encoder takes the capture format at the stream size and no software mirroring is needed. Otherwise it converts each frame first, scaling to the stream size and mirroring, into YUYV (half the bytes of RGBA, and written by the i.MX 8M Plus G2D) or, if the encoder does not take YUYV, RGBA. A direct stage that fails on its first frame switches to converting.
+A stage encodes the captured tensor directly when the encoder takes the capture format at the stream size and no software mirroring is needed. Otherwise it converts each frame first, scaling to the stream size and mirroring, into YUYV (half the bytes of RGBA, and written by the i.MX 8M Plus G2D) or, if the encoder does not take YUYV, RGBA, and then NV12 for an encoder that takes nothing else. A direct stage that fails on its first frame switches to converting.
 
 Each encoder is asked for the stream 2.x produced: constant bitrate, a key frame every second with the SPS and PPS in band, and High profile at the lowest level whose frame size, macroblock rate and bitrate limits cover the stream (H.264 Table A-1, up to Level 5.1, the highest the i.MX 8M Plus encoder takes). `--h264-bitrate auto` stands for 0.16 bits per pixel, about 10 Mbps at 1080p30, within 1 to 100 Mbps; a preset above Level 5.1's limit is clamped to it. An encoder that lacks or rejects the profile or level controls opens with its own defaults and a warning.
 
