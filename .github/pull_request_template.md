@@ -113,9 +113,8 @@ A board that also serves as a CI runner is taken offline and rebooted before mea
 <!-- Required if dependencies were modified -->
 
 - [ ] No new GPL/AGPL dependencies added
-- [ ] SBOM generation succeeds (`bash .github/scripts/generate_sbom.sh`)
-- [ ] License policy check passes (`python3 .github/scripts/check_license_policy.py sbom.json`)
-- [ ] NOTICE file updated (if new dependencies with special licenses)
+- [ ] SBOM generation and the license policy check pass (`make sbom`)
+- [ ] NOTICE regenerated (`make notice`) if dependencies changed
 
 ## Checklist
 

@@ -4,7 +4,8 @@
 # libcamera and loaded natively. Raspberry Pi's libcamera gets a build of its
 # own: its 0.7 has upstream's SONAME but uses std::span in its C++ API. The
 # libcamera board lane takes the aarch64 ones from the calling run
-# (board-setup.sh). Called by ci.yml and nightly.yml.
+# (board-setup.sh). Called by ci.yml, nightly.yml and release.yml; with
+# `release`, each shim is uploaded as a release asset tarball instead.
 #
 # Action Versions (hash-pinned):
 # - actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 (v7.0.1)
@@ -14,6 +15,14 @@ name: libcamera shim
 
 on:
   workflow_call:
+    inputs:
+      release:
+        description: >-
+          Upload each shim as
+          edgefirst-camera-libcamera-0.<minor>[-rpi]-shim-linux-<arch>.tar.gz,
+          kept 30 days, instead of the shim directory.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,7 +58,26 @@ jobs:
           SHIM_BUILD: ${{ matrix.build }}
         run: crates/libcamera-sys/shim/build-prebuilt.sh "${{ matrix.libcamera }}" "$RUNNER_TEMP/shim"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ !inputs.release }}
         with:
           name: libcamera-shim-${{ matrix.arch }}-${{ matrix.libcamera }}
           path: ${{ runner.temp }}/shim
           if-no-files-found: error
+      - name: Package the shim
+        if: ${{ inputs.release }}
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/shim"
+          dir=$(ls -d libcamera-0.*)
+          mkdir -p "$RUNNER_TEMP/dist"
+          tar -czf "$RUNNER_TEMP/dist/edgefirst-camera-${dir}-shim-linux-${ARCH}.tar.gz" "$dir"
+          tar -tzvf "$RUNNER_TEMP/dist/edgefirst-camera-${dir}-shim-linux-${ARCH}.tar.gz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ inputs.release }}
+        with:
+          name: dist-shim-${{ matrix.arch }}-${{ matrix.libcamera }}
+          path: ${{ runner.temp }}/dist/*
+          if-no-files-found: error
+          retention-days: 30

@@ -1,203 +1,125 @@
-# GitHub Actions workflow for publishing releases
+# RELEASE BUILD, the first of three workflows:
 #
-# This workflow orchestrates release publishing when a version tag is pushed:
-# - Waits for build.yml and sbom.yml workflows to complete
-# - Downloads build artifacts from the commit's workflow runs
-# - Creates GitHub Release with binaries and SBOM
+#   release.yml      push to release/*.*.*  -> build every artifact  (this file)
+#   tag-release.yml  release PR merged      -> annotated vX.Y.Z tag
+#   publish.yml      push of a v*.*.* tag   -> publish what was built
 #
-# Release Process:
-# 1. Update version in Cargo.toml
-# 2. Update CHANGELOG.md with version entry
-# 3. Commit and push changes (triggers build.yml and sbom.yml)
-# 4. Create and push tag: git tag v2.4.0 && git push --tags
-#    (release.yml waits for build.yml and sbom.yml to complete)
+# publish.yml attaches every artifact this run uploads to the GitHub Release:
+# each is a flat set of uniquely named files, kept 30 days.
 #
 # Action Versions (hash-pinned):
 # - actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 (v7.0.1)
-# - lewagon/wait-on-check-action@74049309dfeff245fe8009a0137eacf28136cb3c (v1.5.0)
-# - dawidd6/action-download-artifact@0bd50d53a6d7fb5cb921e607957e9cc12b4ce392 (v12)
-# - softprops/action-gh-release@a06a81a03ee405af7f2048a818ed3f03bbf83c7b (v2.5.0)
+# - actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 (v7.0.2)
+# - taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 (v2.90.3)
 
-name: Release
+name: Release Build
 
 on:
   push:
-    tags:
-      - 'v[0-9]+.[0-9]+.[0-9]+'
-      - 'v[0-9]+.[0-9]+.[0-9]+-*'
+    branches: ['release/*.*.*']   # release/X.Y.Z and release/X.Y.Z-rcN
+  workflow_dispatch:
+
+concurrency:
+  group: release-build-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
-  contents: write
-  id-token: write
-  checks: read
+  contents: read
 
 jobs:
-  prepare-release:
-    name: Prepare Release
-    runs-on: ubuntu-22.04
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-      changelog: ${{ steps.changelog.outputs.changelog }}
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Extract version from tag
-        id: version
-        run: |
-          VERSION=${GITHUB_REF#refs/tags/v}
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "Extracted version: $VERSION"
-
-      - name: Extract changelog for this version
-        id: changelog
-        run: |
-          VERSION=${GITHUB_REF#refs/tags/v}
-
-          # Extract changelog section for this version
-          if [ -f CHANGELOG.md ]; then
-            CHANGELOG=$(awk -v ver="$VERSION" '
-              /^## \['"$VERSION"'\]/ { found=1; next }
-              found && /^## \[/ { exit }
-              found { print }
-            ' CHANGELOG.md)
-          fi
-
-          if [ -z "$CHANGELOG" ]; then
-            echo "WARNING: No changelog entry found for version $VERSION"
-            CHANGELOG="See commit history for details."
-          fi
-
-          {
-            echo "changelog<<EOF"
-            echo "$CHANGELOG"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
-
-  wait-for-ci:
-    name: Wait for CI Workflows
-    needs: prepare-release
-    runs-on: ubuntu-22.04
-    steps:
-      - name: Wait for Build workflow (x86_64)
-        uses: lewagon/wait-on-check-action@369769072fe522a3a8a85c03c96af1e5242a1994  # v1.9.1
-        with:
-          ref: ${{ github.sha }}
-          check-name: 'Build (x86_64)'
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          wait-interval: 10
-
-      - name: Wait for Build workflow (aarch64)
-        uses: lewagon/wait-on-check-action@369769072fe522a3a8a85c03c96af1e5242a1994  # v1.9.1
-        with:
-          ref: ${{ github.sha }}
-          check-name: 'Build (aarch64)'
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          wait-interval: 10
-
-      - name: Wait for SBOM workflow
-        uses: lewagon/wait-on-check-action@369769072fe522a3a8a85c03c96af1e5242a1994  # v1.9.1
-        with:
-          ref: ${{ github.sha }}
-          check-name: 'Generate SBOM & Check License Compliance'
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          wait-interval: 10
-
-  create-github-release:
-    name: Create GitHub Release
-    runs-on: ubuntu-22.04
-    needs:
-      - prepare-release
-      - wait-for-ci
+  # Version consistency against the branch name, the changelog section
+  # publish.yml needs, the full SBOM with NOTICE checked against it, and the
+  # crates packaged as publish.yml uploads them.
+  verify:
+    uses: EdgeFirstAI/.github/.github/workflows/release-rust.yml@780345d7a4c2a40cdf54838a618460c54918f97b  # v5.4.0
     permissions:
-      contents: write
+      contents: read
+    with:
+      sbom: true
+      # Dependency order; publish.yml names the same list.
+      crate-packages: "edgefirst-libcamera-sys edgefirst-camera edgefirst-camera-app"
+      package-pre-command: sudo apt-get update && sudo apt-get install -y nasm
+      timeout-minutes: 45
+    secrets: inherit
 
+  # The service binary for each Linux architecture, linked against zig's
+  # glibc 2.35 sysroot.
+  binaries:
+    name: Binary (${{ matrix.arch }})
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+    env:
+      GLIBC: "2.35"
     steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      - name: Download build artifacts from commit
-        uses: dawidd6/action-download-artifact@a92c7ae74cf1df8810783758581e485ac3aaa309  # v28
-        with:
-          workflow: build.yml
-          commit: ${{ github.sha }}
-          path: artifacts
-
-      - name: Download SBOM artifact from commit
-        uses: dawidd6/action-download-artifact@a92c7ae74cf1df8810783758581e485ac3aaa309  # v28
-        with:
-          workflow: sbom.yml
-          commit: ${{ github.sha }}
-          path: artifacts
-
-      - name: Organize release assets
+      - name: Install system dependencies
         run: |
-          mkdir -p release-assets
-          VERSION=${{ needs.prepare-release.outputs.version }}
+          sudo apt-get update
+          sudo apt-get install -y nasm
 
-          # Copy x86_64 binary
-          if [ -f artifacts/packages-x86_64/edgefirst-camera-x86_64 ]; then
-            cp artifacts/packages-x86_64/edgefirst-camera-x86_64 \
-               release-assets/edgefirst-camera-linux-x86_64
-          fi
-
-          # Copy ARM64 binary
-          if [ -f artifacts/packages-aarch64/edgefirst-camera-aarch64 ]; then
-            cp artifacts/packages-aarch64/edgefirst-camera-aarch64 \
-               release-assets/edgefirst-camera-linux-aarch64
-          fi
-
-          # Copy SBOM
-          if [ -f artifacts/sbom/sbom.json ]; then
-            cp artifacts/sbom/sbom.json \
-               release-assets/edgefirst-camera-v${VERSION}-sbom.json
-          fi
-
-          # Copy default configuration file
-          cp camera.default release-assets/camera.default
-
-          echo "Release assets prepared:"
-          ls -lh release-assets/
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3  # v3.0.4
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39  # v2.90.3
         with:
-          name: EdgeFirst Camera v${{ needs.prepare-release.outputs.version }}
-          body: |
-            # EdgeFirst Camera v${{ needs.prepare-release.outputs.version }}
+          tool: cargo-zigbuild@0.23.2
 
-            ## Installation
+      - name: Install zig
+        env:
+          ZIG_VERSION: "0.16.0"
+          SHA256_X86_64: 70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/zig.tar.xz"
+          curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-connrefused -o "$archive" \
+            "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz"
+          echo "${SHA256_X86_64}  ${archive}" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/zig"
+          tar -xJf "$archive" -C "$RUNNER_TEMP/zig" --strip-components=1
+          echo "$RUNNER_TEMP/zig" >> "$GITHUB_PATH"
 
-            ### Download Binaries
+      - name: Build
+        env:
+          ARCH: ${{ matrix.arch }}
+          CARGO_PROFILE_RELEASE_STRIP: symbols
+        run: |
+          set -euo pipefail
+          target="${ARCH}-unknown-linux-gnu"
+          rustup target add "$target"
+          cargo zigbuild --locked --release -p edgefirst-camera-app --bin edgefirst-camera \
+            --target "${target}.${GLIBC}"
+          bin="target/${target}/release/edgefirst-camera"
+          needed=$(objdump -T "$bin" | grep -oE 'GLIBC_[0-9.]+' | sed 's/GLIBC_//' | sort -Vu | tail -n 1)
+          echo "edgefirst-camera needs glibc ${needed}; the floor is ${GLIBC}"
+          if [[ "$(printf '%s\n%s\n' "$GLIBC" "$needed" | sort -V | tail -n 1)" != "$GLIBC" ]]; then
+            echo "::error::edgefirst-camera needs glibc ${needed}, newer than ${GLIBC}"
+            exit 1
+          fi
+          mkdir -p dist
+          cp "$bin" "dist/edgefirst-camera-linux-${ARCH}"
+          if [[ "$ARCH" == x86_64 ]]; then
+            cp camera.default dist/camera.default
+          fi
+          ls -l dist
 
-            | Platform | Binary |
-            |----------|--------|
-            | Linux x86_64 | `edgefirst-camera-linux-x86_64` |
-            | Linux ARM64 | `edgefirst-camera-linux-aarch64` |
-            | Configuration | `camera.default` |
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: dist-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
 
-            ```bash
-            # Download and install (ARM64 example)
-            wget https://github.com/EdgeFirstAI/camera/releases/download/v${{ needs.prepare-release.outputs.version }}/edgefirst-camera-linux-aarch64
-            chmod +x edgefirst-camera-linux-aarch64
-            sudo mv edgefirst-camera-linux-aarch64 /usr/local/bin/edgefirst-camera
-
-            # Install default configuration (optional)
-            sudo cp camera.default /etc/default/camera
-            ```
-
-            ## What's Changed
-
-            ${{ needs.prepare-release.outputs.changelog }}
-
-            ---
-
-            **Full Documentation**: https://github.com/EdgeFirstAI/camera#readme
-          files: |
-            release-assets/*
-          draft: false
-          prerelease: ${{ contains(needs.prepare-release.outputs.version, '-') }}
-          fail_on_unmatched_files: false
+  # One tarball per libcamera build and architecture, each holding
+  # libcamera-0.<minor>[-rpi]/libedgefirst_camera_libcamera.so.1.
+  libcamera-shim:
+    needs: verify
+    permissions:
+      contents: read
+    uses: ./.github/workflows/libcamera-shim.yml
+    with:
+      release: true

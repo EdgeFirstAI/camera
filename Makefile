@@ -35,7 +35,8 @@ help:
 	@echo "  make lint           - Run cargo clippy"
 	@echo "  make test           - Run the workspace host tests CI runs (cargo nextest;"
 	@echo "                        TEST_RUNNER=\"cargo test\" without nextest)"
-	@echo "  make sbom           - Generate SBOM and check license policy"
+	@echo "  make sbom           - Generate sbom/sbom.json and sbom/NOTICE and check the license policy"
+	@echo "  make notice         - Rewrite NOTICE from sbom/sbom.json"
 	@echo "  make abi-check      - Trace the vivid tests for V4L2 ioctl ABI mismatches"
 	@echo "  make bench-capture  - Run the SDK capture benchmarks on a V4L2 camera"
 	@echo "  make verify-version - Verify version consistency across files"
@@ -68,12 +69,20 @@ test:
 	@$(TEST_CMD)
 	@echo "✓ Tests complete"
 
-# Generate SBOM and validate license policy
+# Generate the SBOM with the organisation's scripts, at the commit ci.yml pins
 .PHONY: sbom
 sbom:
-	@echo "Generating SBOM..."
-	@bash .github/scripts/generate_sbom.sh
-	@echo "✓ SBOM generation complete"
+	@CI_SCRIPTS=$$(.github/scripts/fetch-ci-scripts.sh); \
+		PROJECT_NAME=camera PROJECT_TYPE=application VERSION_FILE=Cargo.toml \
+		SOURCE_DIRS="$(SRC_DIRS)" SBOM_MODE=$${SBOM_MODE:-dependency} \
+		OUTPUT_DIR=sbom SCRIPT_DIR="$$CI_SCRIPTS" \
+		"$$CI_SCRIPTS/generate_sbom.sh"
+
+# Rewrite NOTICE's third-party list from the SBOM
+.PHONY: notice
+notice:
+	@CI_SCRIPTS=$$(.github/scripts/fetch-ci-scripts.sh); \
+		python3 "$$CI_SCRIPTS/generate_notice.py" sbom/sbom.json
 
 # Verify version consistency
 .PHONY: verify-version
@@ -109,11 +118,9 @@ pre-release: format lint test sbom verify-version
 	@echo ""
 	@VERSION=$$(grep '^version' $(VERSION_FILE) | head -1 | sed 's/.*"\(.*\)".*/\1/'); \
 	echo "Next steps:"; \
-	echo "  1. Review changes: git status && git diff"; \
-	echo "  2. Commit: git add -A && git commit -m 'PROJECTKEY-###: Prepare version $$VERSION'"; \
-	echo "  3. Tag: git tag -a v$$VERSION -m 'Release v$$VERSION'"; \
-	echo "  4. Push: git push origin main --tags"; \
-	echo "  5. Wait for CI/CD to pass"
+	echo "  1. Commit on release/$$VERSION: git commit -s -m 'Release v$$VERSION'"; \
+	echo "  2. Push and open the release pull request; release.yml builds every artifact"; \
+	echo "  3. Merging it tags v$$VERSION, and publish.yml publishes the build"
 
 # Clean build artifacts
 .PHONY: clean

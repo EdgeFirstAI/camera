@@ -103,6 +103,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The SDK and the application use HAL 0.42 (`edgefirst-tensor`, `edgefirst-image`, `edgefirst-codec`). Its `edgefirst-image` no longer samples NV12 through the Vivante driver's external sampler, which could lock up the i.MX 8M Plus GPU until a reboot (EDGEAI-1531).
 - An H.264 encoder that takes only NV12, such as the IQ-9075's, is fed frames converted to NV12 when it takes neither the capture format, YUYV nor RGBA (EDGEAI-1531).
 - The application takes `kanal` 0.1.1 from crates.io instead of a git revision, so the package can be published (EDGEAI-1531).
+- Release binaries are linked against glibc 2.35, so they run on Ubuntu 22.04 and other systems with glibc 2.35 or newer. Releases also attach a prebuilt libcamera shim for each supported libcamera minor and architecture, plus Raspberry Pi's 0.7 (EDGEAI-1531).
+- Releases are built from the release branch and published when the release pull request merges: `edgefirst-libcamera-sys`, `edgefirst-camera` and `edgefirst-camera-app` go to crates.io, and the binaries, shims, `camera.default` and the SBOM go to the GitHub Release (EDGEAI-1531).
+- NOTICE names every component in the SBOM, transitive dependencies included (EDGEAI-1531).
 - The repository is a Cargo workspace; the application package is renamed `edgefirst-camera-app` (EDGEAI-1518).
 - Documented that `MIRROR` exists to publish the image in its natural orientation, and that downstream consumers such as fusion assume a natural image whose TF and calibration do not encode the mount rotation (EDGEAI-2021).
 

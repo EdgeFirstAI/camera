@@ -1,0 +1,39 @@
+# PUBLISH, the last of three workflows (see release.yml). It builds nothing:
+# the shared workflow finds the release.yml run that built the tagged commit,
+# publishes its crates to crates.io and attaches its artifacts to the GitHub
+# Release. A workflow_dispatch run rehearses a tag and publishes nothing.
+
+name: Publish
+
+on:
+  push:
+    tags: ['v*.*.*']              # vX.Y.Z and vX.Y.Z-rcN
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to rehearse, e.g. v3.0.0 (publishes nothing)'
+        required: true
+        type: string
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    uses: EdgeFirstAI/.github/.github/workflows/publish-rust.yml@780345d7a4c2a40cdf54838a618460c54918f97b  # v5.4.0
+    with:
+      tag: ${{ inputs.tag }}
+      build-workflow: release.yml
+      publish-crates: true
+      # Dependency order, as release.yml packaged them.
+      crate-packages: "edgefirst-libcamera-sys edgefirst-camera edgefirst-camera-app"
+      release-files: |
+        dist/edgefirst-camera-*
+        dist/camera.default
+        dist/sbom.json
+    permissions:
+      contents: write             # create the GitHub Release
+      actions: read               # read the release.yml run and its artifacts
+      id-token: write             # crates.io trusted publishing
+    secrets: inherit

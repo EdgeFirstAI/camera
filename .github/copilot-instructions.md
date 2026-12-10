@@ -172,9 +172,10 @@ cargo llvm-cov --all-features --workspace --html
 - `ci.yml` - Tiered CI: **Quick** on every PR including drafts (`ci-gate` before review), **Full** with label `ci:full`, board lane with `ci:hardware` (not on ordinary pushes)
 - `nightly.yml` - Scheduled Full + advisories + Sonar main baseline
 - `camera-full.yml` - Full-tier macOS and Windows lanes for the SDK and the application on the `mock` source (`tests/publish.rs`), called by `ci.yml` (`ci:full`) and `nightly.yml`; the shared macOS and Windows lanes stay skipped because their nextest-args are the Linux set
-- `build.yml` - Release binaries on version tags (native aarch64 + x86_64)
-- `sbom.yml` - Full scancode SBOM on release tags
-- `release.yml` - Automated release with binary artifacts
+- `release.yml` - On a push to `release/X.Y.Z`: version checks, the full SBOM with NOTICE checked against it, the packaged crates, the service binaries (x86_64 and aarch64, glibc 2.35 floor through `cargo-zigbuild`) and one libcamera shim tarball per libcamera build
+- `tag-release.yml` - Tags `vX.Y.Z` when the release pull request merges and `release.yml` is green
+- `publish.yml` - On the tag: publishes the crates built by `release.yml` to crates.io and attaches its artifacts to the GitHub Release; `workflow_dispatch` rehearses a tag
+- `libcamera-shim.yml` - The prebuilt libcamera shims, called by `ci.yml`, `nightly.yml` and `release.yml`
 
 **Development Tips:**
 
