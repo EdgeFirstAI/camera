@@ -507,12 +507,14 @@ This project is licensed under **Apache-2.0**. All dependencies must comply with
 
 1. Check license in `Cargo.toml` or repository
 2. Verify compatibility with Apache-2.0
-3. Run SBOM generation to detect issues:
+3. Generate the SBOM, which checks the licence policy, then rewrite NOTICE from it:
 
    ```bash
-   .github/scripts/generate_sbom.sh
-   python3 .github/scripts/check_license_policy.py sbom.json
+   make sbom
+   make notice
    ```
+
+   NOTICE names every component in the SBOM, transitive dependencies included. A pull request with an out-of-date NOTICE gets a warning and a regenerated NOTICE artifact; a release build fails until NOTICE is current.
 
 **If license checker fails, DO NOT merge**
 

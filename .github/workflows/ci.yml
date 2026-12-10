@@ -98,7 +98,7 @@ jobs:
   quick:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    uses: EdgeFirstAI/.github/.github/workflows/rust-quick.yml@c7876194b9fe9f7f72daf0efadaf32d7dff1b257
+    uses: EdgeFirstAI/.github/.github/workflows/rust-quick.yml@780345d7a4c2a40cdf54838a618460c54918f97b
     with:
       # vivid-setup.sh fails the lane without vivid unless the repository
       # variable CAMERA_ALLOW_NO_VIVID is true or the PR has ci:no-vivid.
@@ -110,23 +110,6 @@ jobs:
       cache-key: quick-x86_64
       timeout-minutes: 15
       workflow-lint: true
-
-  notice:
-    name: NOTICE attribution
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: dtolnay/rust-toolchain@4be9e76fd7c4901c61fb841f559994984270fce7  # stable
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39  # v2.90.3
-        with:
-          tool: cargo-cyclonedx
-      - name: Resolve dependency graph and check NOTICE
-        run: bash .github/scripts/ci-notice.sh
 
   ioctl-abi:
     name: V4L2 ioctl ABI
@@ -196,7 +179,7 @@ jobs:
   full:
     needs: [changes, libcamera-shim]
     if: needs.changes.outputs.full == 'true' || needs.changes.outputs.hardware == 'true'
-    uses: EdgeFirstAI/.github/.github/workflows/rust-full.yml@c7876194b9fe9f7f72daf0efadaf32d7dff1b257
+    uses: EdgeFirstAI/.github/.github/workflows/rust-full.yml@780345d7a4c2a40cdf54838a618460c54918f97b
     with:
       lanes: ${{ needs.changes.outputs.full == 'true' && 'all' || 'hardware' }}
       # An i.MX 8M Plus through V4L2, and the i.MX 95 and Raspberry Pi 5
@@ -242,7 +225,7 @@ jobs:
 
   ci-gate:
     if: always()
-    needs: [changes, quick, notice, ioctl-abi, sdk-features, libcamera-shim, full, camera-full, sonar]
+    needs: [changes, quick, ioctl-abi, sdk-features, libcamera-shim, full, camera-full, sonar]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}

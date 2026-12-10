@@ -9,7 +9,7 @@ rust-version = "1.94"
 readme = "README.md"
 keywords = ["camera", "v4l2", "libcamera", "zero-copy", "edge"]
 categories = ["multimedia::video", "hardware-support"]
-include = ["src/**", "tests/**", "benches/**", "README.md", "ARCHITECTURE.md", "TESTING.md"]
+include = ["src/**", "tests/**", "benches/**", "examples/**", "README.md", "ARCHITECTURE.md", "TESTING.md"]
 
 [features]
 default = ["v4l2", "libcamera", "media-foundation"]

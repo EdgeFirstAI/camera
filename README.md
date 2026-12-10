@@ -115,6 +115,14 @@ chmod +x edgefirst-camera-linux-aarch64
 ./edgefirst-camera-linux-aarch64 --h264
 ```
 
+The binaries need glibc 2.35 or newer. A libcamera camera also needs the shim built for the installed libcamera. Each release attaches one per libcamera minor and architecture (`edgefirst-camera-libcamera-0.<minor>-shim-linux-<arch>.tar.gz`, plus `libcamera-0.7-rpi` for Raspberry Pi OS). Extract the ones you need into `/usr/local/lib/edgefirst-camera`, where the service finds the one that matches:
+
+```bash
+sudo mkdir -p /usr/local/lib/edgefirst-camera
+wget https://github.com/EdgeFirstAI/camera/releases/latest/download/edgefirst-camera-libcamera-0.7-shim-linux-aarch64.tar.gz
+sudo tar -xzf edgefirst-camera-libcamera-0.7-shim-linux-aarch64.tar.gz -C /usr/local/lib/edgefirst-camera
+```
+
 **Option 2: Build from Source**
 
 ```bash
@@ -236,7 +244,7 @@ These are the Maivin's devices (camera `/dev/video3`, encoder `/dev/video0`), an
 
 ### What stays the same
 
-- Every 2.12 flag and environment variable still exists with the same name and default. None was removed.
+- Every 2.12 flag and environment variable still exists with the same name. None was removed, and every default is the same except H.264's: it is off unless `--h264` or `H264=true` turns it on, so a unit that relied on the 2.12 default sets `H264=true` in `/etc/default/camera`.
 - Topics, message types and `frame_id` values are unchanged, including the tile suffixes (`topleft`, `topright`, `bottomleft`, `bottomright`) and the 1 Hz `tf_static`.
 - H.264 streams keep the 2.12 settings: constant bitrate, a key frame every second with SPS and PPS in band, High profile.
 - Stamps are acquisition times from `CLOCK_REALTIME`, and the Zenoh sample timestamp carries the same instant.
