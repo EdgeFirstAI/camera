@@ -4,7 +4,8 @@
 //! Recorded H.264 playback (`file:<name>.h264` with `<name>.json`).
 //!
 //! Access units are read from the file one at a time and decoded with the
-//! platform decoder into its own NV12 pool; a frame owns its decoded picture
+//! platform decoder into its own pool, NV12 or, from a decoder that writes
+//! only MediaTek's tiled MM21, MM21; a frame owns its decoded picture
 //! and gives the buffer back when it drops. Frames are paced at the
 //! sidecar's rate, or the requested one, and stamped at the paced instant
 //! they are delivered, in the same clock as live frames. With looping on,
@@ -489,13 +490,17 @@ fn planes(tensor: &TensorDyn, config: &StreamConfig) -> Vec<PlaneLayout> {
     let offset = t.plane_offset().unwrap_or(0);
     if let Some(chroma) = t.chroma() {
         let chroma_stride = chroma.row_stride().unwrap_or(stride);
+        let (luma_rows, chroma_rows) = config
+            .format
+            .tile_padded_rows(height)
+            .unwrap_or((height, height.div_ceil(2)));
         return vec![
-            PlaneLayout::new(handle(t), offset, stride, stride * height),
+            PlaneLayout::new(handle(t), offset, stride, stride * luma_rows),
             PlaneLayout::new(
                 handle(chroma),
                 chroma.plane_offset().unwrap_or(0),
                 chroma_stride,
-                chroma_stride * height.div_ceil(2),
+                chroma_stride * chroma_rows,
             ),
         ];
     }
@@ -919,6 +924,25 @@ mod tests {
         assert_eq!(f.planes()[1].offset, 64 * 48, "chroma follows luma");
         let extras: serde_json::Value = serde_json::from_str(c.extras().unwrap()).unwrap();
         assert_eq!(extras["camera_info"]["frame_id"], "camera");
+    }
+
+    #[test]
+    fn mm21_planes_cover_whole_tile_rows() {
+        use edgefirst_tensor::{Tensor, TensorTrait};
+        let (w, h, stride) = (64, 40, 64);
+        let plane = |rows: usize, visible: usize| {
+            let mut t = Tensor::<u8>::new(&[rows, stride], Some(TensorMemory::Mem), None).unwrap();
+            t.set_logical_shape(&[visible, w]).unwrap();
+            t.set_row_stride_unchecked(stride);
+            t
+        };
+        let mm21 = Tensor::from_planes(plane(64, h), plane(32, h / 2), PixelFormat::Mm21).unwrap();
+        let config = StreamConfig::new(w as u32, h as u32, PixelFormat::Mm21, 0);
+        let sizes: Vec<_> = planes(&TensorDyn::from(mm21), &config)
+            .iter()
+            .map(|p| (p.stride, p.size))
+            .collect();
+        assert_eq!(sizes, [(stride, stride * 64), (stride, stride * 32)]);
     }
 
     #[test]

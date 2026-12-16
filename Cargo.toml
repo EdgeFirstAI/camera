@@ -94,3 +94,8 @@ tokio = { version = "1.53.1", features = ["macros", "signal"] }
 
 [dev-dependencies]
 serial_test = "4.0.1"
+
+[patch.crates-io]
+edgefirst-codec = { git = "https://github.com/EdgeFirstAI/hal", rev = "4a787eaf8e5c118bb45b4a48b048c6003314fd28" }
+edgefirst-image = { git = "https://github.com/EdgeFirstAI/hal", rev = "4a787eaf8e5c118bb45b4a48b048c6003314fd28" }
+edgefirst-tensor = { git = "https://github.com/EdgeFirstAI/hal", rev = "4a787eaf8e5c118bb45b4a48b048c6003314fd28" }
